@@ -2,10 +2,30 @@ package main
 
 //import "fmt"
 import (
+	"fmt"
 	"log"
+	"math/rand"
 
 	"github.com/gdamore/tcell/v2"
 )
+
+func drawString(screen tcell.Screen, x, y int, msg string) {
+	for index, char := range msg {
+		screen.SetContent(x+index, y, char, nil, tcell.StyleDefault)
+	}
+}
+
+func setupCoins(level int) []*Sprite {
+	coins := make([]*Sprite, level+2)
+	for index := range level + 2 {
+		coins[index] = NewSprite(
+			'@',
+			rand.Intn(20)+2,
+			rand.Intn(20)+2,
+		)
+	}
+	return coins
+}
 
 func main() {
 	//fmt.Println("HalloWelt")
@@ -20,7 +40,13 @@ func main() {
 		log.Fatal(err)
 	}
 	// game init section
-	player := NewSprite('♥', 90, 10)
+	player := NewSprite('♥', 30, 10)
+
+	coins := setupCoins(1)
+
+	score := 0
+
+	level := 1
 
 	//game loop
 	running := true
@@ -32,9 +58,31 @@ func main() {
 		//screen.SetContent(50, 10, '♥', nil, tcell.StyleDefault)
 		player.Draw(screen)
 
+		for _, coin := range coins {
+			coin.Draw(screen)
+		}
+
+		// ui
+
+		drawString(
+			screen,
+			1,
+			1,
+			fmt.Sprintf("Score: %d", score),
+		)
+
+		drawString(
+			screen,
+			1,
+			2,
+			fmt.Sprintf("Level: %d", level),
+		)
+
 		screen.Show()
 
 		//update
+		playerMoved := false
+
 		//getting the event
 		ev := screen.PollEvent()
 		// checking event type
@@ -44,14 +92,41 @@ func main() {
 			switch ev.Rune() {
 			case 'q':
 				running = false
-			case 'i':
+			case 'w':
 				player.Y -= 1
-			case 'k':
+				playerMoved = true
+			case 's':
 				player.Y += 1
-			case 'j':
+				playerMoved = true
+			case 'a':
 				player.X -= 1
-			case 'l':
+				playerMoved = true
+			case 'd':
 				player.X += 1
+				playerMoved = true
+			}
+		}
+		//check collide with coins
+		if playerMoved {
+			coinCollectedIndex := -1
+			for index, coin := range coins {
+				if coin.X == player.X && coin.Y == player.Y {
+					// collect the coin
+					coinCollectedIndex = index
+					score++
+				}
+			}
+			// handle coin collision
+			if coinCollectedIndex > -1 {
+				// swap target with last
+				coins[coinCollectedIndex] = coins[len(coins)-1]
+				// trim off last item
+				coins = coins[0 : len(coins)-1]
+
+				if len(coins) == 0 {
+					level++
+					coins = setupCoins(level)
+				}
 			}
 		}
 	}
